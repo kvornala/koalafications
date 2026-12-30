@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="160" height="120"><style>.w{animation:f 1.5s ease-in-out infinite alternate;transform-origin:80px 60px}@keyframes f{from{transform:scaleY(1)}to{transform:scaleY(.42) skewX(-8deg)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<g fill="#fffdf4"><g class="w u"><path d="M96 58C104 34 92 14 66 2C74 24 66 42 70 58Z"/></g><g class="w d"><path d="M96 62C104 86 92 106 66 118C74 96 66 78 70 62Z"/></g><path d="M36 60C56 48 96 48 116 58L142 60L116 62C96 72 56 72 36 60Z"/><path d="M40 57L10 54V56L40 63Z" fill="#f0b43c"/><path d="M138 58L158 60L138 62Z" fill="#f0b43c"/></g>
+</svg>

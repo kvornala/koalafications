@@ -1,0 +1,119 @@
+@font-face{font-family:"Darumadrop One";src:url(fonts/darumadrop-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Poppins";src:url(fonts/poppins-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Poppins";src:url(fonts/poppins-700.woff2) format("woff2");font-weight:700;font-display:swap}
+
+/* Colours and fonts: change them here. The field colours are used by script.js too. */
+:root{
+  --cream:#fdf8ec;
+  --ink:#1f3a34;
+  --deep:#24573f;
+  --coral:#e8735f;
+  --mustard:#f0c640;
+  --meadow:#abbd6c;   /* the open grassland */
+  --trodden:#c9d18e;  /* the sheep path out there */
+  --grass-1:#8db84f;
+  --grass-2:#a3c65c;
+  --grass-3:#74a84e;
+  --grass-4:#5c9a55;
+  --flowers:#d9c443;
+  --paddy:#8cbfa6;
+  --bund:#b9cf78;
+  --river:#4f9cb0;
+  --river-light:#7dbcc8;
+  --sand:#ead9a4;
+  --heading:"Darumadrop One","Comic Sans MS",cursive;
+  --body:"Poppins",Arial,sans-serif;
+  --gutter:clamp(20px,5vw,72px);
+}
+
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:60px}
+body{margin:0;background:var(--meadow);color:var(--ink);color-scheme:light;font:400 1.0625rem/1.65 var(--body);overflow-x:clip}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+h1,h2,h3{font-family:var(--heading);font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.5rem,5.4vw,4.8rem)}
+h2{font-size:clamp(2.4rem,4.6vw,3.8rem)}
+h3{font:700 clamp(1.6rem,2.4vw,2.1rem)/1.2 var(--body)}
+p{margin:.6em 0 0;max-width:34rem}
+:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:4px}
+
+/* Top bar */
+.bar{position:fixed;inset:0 0 auto;z-index:5;height:60px;padding-inline:var(--gutter);display:flex;align-items:center;justify-content:space-between;background:var(--cream)}
+.bar a{text-decoration:none}
+.name{font:1.5rem/44px var(--heading)}
+nav{display:flex;gap:clamp(14px,3vw,36px)}
+nav a,.btn,.more{font:700 .9375rem/1.2 var(--body)}
+nav a{line-height:44px;background:linear-gradient(var(--coral),var(--coral)) 0 32px/0 3px no-repeat;transition:background-size .3s}
+nav a:hover,nav a[aria-current]{background-size:100% 3px}
+.btn{display:inline-block;margin-top:1.5rem;padding:16px 24px;border-radius:99px;text-decoration:none;background:var(--cream);color:var(--ink);transition:background .25s}
+.btn:hover{background:var(--mustard)}
+
+/* The land */
+main{position:relative;overflow:clip}
+section{position:relative;z-index:1;padding-inline:var(--gutter);max-width:calc(1240px + 2*var(--gutter));margin:auto}
+.land,.shade{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.land>svg{position:absolute;inset:0}
+.land::after{content:"";position:absolute;inset:0;background:url(assets/land/grain.png)}
+.land img{position:absolute;max-width:none}
+.sheep{position:absolute;left:0;top:0;will-change:transform}
+.sheep img{position:static;width:100%;visibility:hidden}
+.sheep img+img{position:absolute;left:0;top:0}
+.sheep[data-pose="stand"] img:nth-child(1),.sheep[data-pose="walk"] img:nth-child(2),.sheep[data-pose="lie"] img:nth-child(3){visibility:visible}
+.shade img{position:absolute;max-width:none;opacity:.17;animation:cloud 80s linear infinite}
+@keyframes cloud{from{transform:translateX(-70vw)}to{transform:translateX(130vw)}}
+
+/* Birds and shadows. Each loop belongs to one part of the land; script.js sets the paths. */
+.air{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.loop{position:absolute;left:0;width:100%}
+.loop img{position:absolute;left:0;top:0;max-width:none;offset-rotate:auto;animation:glide 30s linear infinite}
+.loop .s{opacity:.26}
+.loop.rest img{animation-play-state:paused}
+@keyframes glide{from{offset-distance:0%}to{offset-distance:100%}}
+
+/* Text boxes: plot is the green one, paper is the cream one */
+.plot{width:fit-content;padding:clamp(26px,4vw,52px) clamp(28px,5vw,64px);background:var(--deep);color:var(--cream)}
+.plot :focus-visible{outline-color:var(--cream)}
+.paper{padding:clamp(26px,3.2vw,44px);background:var(--cream)}
+.kind{font-size:.9375rem;color:#48615a}
+.more{display:inline-block;margin-top:1.2rem;padding-bottom:5px;border-bottom:3px solid var(--coral)}
+
+.hero{min-height:min(100svh,900px);padding-block:100px 40px;display:grid;place-items:center}
+.hello{max-width:min(43rem,100%);text-align:center}
+.hello p{margin-inline:auto}
+#work{padding-top:110px}
+.row{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);column-gap:clamp(90px,12vw,170px);align-items:center;margin-top:clamp(70px,9vw,130px);text-decoration:none}
+.row.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+.flip .thing{order:1}
+.thing{width:100%;transition:transform .5s cubic-bezier(.2,.8,.3,1)}
+a.row:hover .thing{transform:scale(1.03) rotate(-1.5deg)}
+a.row.flip:hover .thing{transform:scale(1.03) rotate(1.5deg)}
+#contact{padding-block:60px clamp(80px,10vw,140px)}
+div.thing{position:relative}
+.stamp{position:absolute;width:24%;right:3%;top:0;animation:spin 40s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+footer{position:relative;z-index:3;background:var(--cream);padding:22px var(--gutter);font-size:.9375rem}
+
+/* Scroll animations: script.js adds "wait", then "in" when you reach the item */
+@media(prefers-reduced-motion:no-preference){
+  .wait{opacity:0}
+  .thing.in{animation:land 1s cubic-bezier(.2,.9,.3,1) backwards}
+  .paper.in,.plot.in{animation:settle .9s cubic-bezier(.2,.8,.3,1) .15s backwards}
+}
+@keyframes land{from{opacity:0;scale:1.22;translate:0 -30px}}
+@keyframes settle{from{opacity:0;translate:0 50px}}
+
+/* Phones */
+@media(max-width:700px){
+  .row,.row.flip{grid-template-columns:minmax(0,1fr);row-gap:34px;margin-top:84px}
+  .thing{width:80%;margin-left:-3%}
+  .flip .thing{order:0;margin-left:23%}
+  .hero{padding-bottom:40px;min-height:min(92svh,760px)}
+  .name{font-size:1.3rem}nav a{font-size:.875rem}
+}
+
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .shade img{transform:translateX(20vw)}
+}
