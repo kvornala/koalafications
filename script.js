@@ -149,7 +149,7 @@ function drawLand() {
     !taken.some(t => Math.hypot(t.x - x, t.y - y) < (r + t.r) * 0.86);
   const put = (name, x, y, w, turn, cls = '') => {
     const im = new Image();
-    im.src = `assets/land/${name}.svg`; im.alt = ''; im.className = cls;
+    im.src = `${name}.svg`; im.alt = ''; im.className = cls;
     im.style.cssText = `width:${w}px;left:${x - w / 2}px;top:${y - w / 2}px;rotate:${turn}deg`;
     land.append(im);
   };
@@ -200,7 +200,7 @@ function drawLand() {
   shade.innerHTML = '';
   for (let y = 60, i = 0; y < H; y += phone ? 620 : 760, i++) {
     const c = new Image();
-    c.src = 'assets/land/cloud-shadow.svg'; c.alt = '';
+    c.src = 'cloud-shadow.svg'; c.alt = '';
     c.style.cssText = `width:${(phone ? 380 : 720) * (i % 2 ? 0.8 : 1)}px;top:${y}px;animation-delay:-${(i * 31 + 34) % 80}s;animation-duration:${(phone ? 60 : 80) + (i * 17) % 40}s;animation-direction:${i % 3 === 1 ? 'reverse' : 'normal'}`;
     shade.append(c);
   }
@@ -232,7 +232,7 @@ function makeHerd(k) {
     const el = document.createElement('div');
     el.className = 'sheep';
     el.style.width = f.w * k + 'px';
-    el.innerHTML = ['', '-walk', '-lie'].map(p => `<img src="assets/land/${f.kind}${p}.svg" alt="">`).join('');
+    el.innerHTML = ['', '-walk', '-lie'].map(p => `<img src="${f.kind}${p}.svg" alt="">`).join('');
     land.append(el);
     return { el, w: f.w * k, back: f.back * k / STEP, side: f.side * k, x: 0, y: -200, at: -40, turn: Math.PI / 2,
       doing: 'rest', pose: '', wait: 0, halt: 0, nextHalt: some(1, 4), sway: some(0, 6), pace: some(0.92, 1.08) };
@@ -424,7 +424,7 @@ function drawLoops(W, H, box) {
     el.style.cssText = `top:${top}px;height:${phone ? 420 : 560}px`;
     const add = (name, [late, side, w], dx, dy, cls) => {
       const im = new Image();
-      im.src = `assets/land/${name}.svg`; im.alt = ''; im.className = cls;
+      im.src = `${name}.svg`; im.alt = ''; im.className = cls;
       im.style.cssText = `width:${w * k}px;margin:${dy + side * k}px 0 0 ${dx}px;animation-duration:${time}s;animation-delay:${late - time * 0.35}s`;
       im.style.offsetPath = `path("${path}")`;
       if (calm) im.style.offsetDistance = 40 - late * 2 + '%';

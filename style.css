@@ -1,6 +1,6 @@
-@font-face{font-family:"Darumadrop One";src:url(fonts/darumadrop-one.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Poppins";src:url(fonts/poppins-400.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Poppins";src:url(fonts/poppins-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Darumadrop One";src:url(darumadrop-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Poppins";src:url(poppins-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Poppins";src:url(poppins-700.woff2) format("woff2");font-weight:700;font-display:swap}
 
 /* Colours and fonts: change them here. The field colours are used by script.js too. */
 :root{
@@ -54,7 +54,7 @@ main{position:relative;overflow:clip}
 section{position:relative;z-index:1;padding-inline:var(--gutter);max-width:calc(1240px + 2*var(--gutter));margin:auto}
 .land,.shade{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .land>svg{position:absolute;inset:0}
-.land::after{content:"";position:absolute;inset:0;background:url(assets/land/grain.png)}
+.land::after{content:"";position:absolute;inset:0;background:url(grain.png)}
 .land img{position:absolute;max-width:none}
 .sheep{position:absolute;left:0;top:0;will-change:transform}
 .sheep img{position:static;width:100%;visibility:hidden}
