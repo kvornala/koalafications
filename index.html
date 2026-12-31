@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Vasundhara Kornala</title>
-<meta name="claude:search" content="A one-page design portfolio with three sections: Home, Work and Contact. The whole page is a countryside seen from above: scrolling takes you from farms and a river out into open grassland with wildflowers, following a herd of walking sheep, while egrets, a plane shadow and cloud shadows loop over different fields. Four student design projects lie on the fields. Also a personal website or illustrated student portfolio.">
+<meta name="claude:search" content="A one-page design portfolio with three sections: Home, Work and Contact. It opens on a grainy, print-like landscape: pale sky, blue mountains, a yellow field and green hills. Three student design projects sit in one row as postage stamps, while a small herd of sheep, birds and clouds move around the valley. Also a personal website or illustrated student portfolio.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Vasundhara Kornala, design student at IIT Guwahati. Illustration, visual communication, games and systems.">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -20,7 +20,7 @@
 </header>
 
 <main>
-  <!-- The land: script.js draws the farms, grassland and path here, then scatters the drawings from land -->
+  <!-- The land: script.js draws the sky, hills and grass here, and adds the sheep -->
   <div class="land" aria-hidden="true"></div>
 
   <!-- Cloud shadows and egrets. They pass under the writing, so it stays easy to read. -->
@@ -29,80 +29,69 @@
 
   <!-- HOME -->
   <section id="home" class="hero">
-    <div class="plot hello">
+    <div class="hello">
       <h1>Hi, I’m Vasundhara</h1>
-      <p>I’m a design student at IIT Guwahati. I like drawing things, making games, and working out how messy systems fit together.</p>
-      <a class="btn" href="#work">See my work</a>
+      <p>I design experiences</p>
+      <a class="btn" href="about.html">About me</a>
     </div>
   </section>
 
-  <!-- WORK: drawings are 800x800, transparent, seen from above -->
+  <!-- WORK: three stamps in a row. Drawings are 800x800, transparent. script.js paints the little landscape behind each one. -->
   <section id="work">
-    <h2 class="plot">Work</h2>
+    <h2 class="title">Work</h2>
 
-    <a class="row" href="https://www.behance.net/kornalavasundh">
-      <img class="thing" src="project-1.svg" width="800" height="800" alt="A phone lying on a very long paper bill, seen from above">
-      <div class="paper">
-        <h3>Demi</h3>
-        <p>Why is claiming a warranty such a headache? I went looking for the answer in India’s home appliance market. Demi is the app that came out of it, so a lost bill isn’t the reason a claim falls through.</p>
-        <p class="kind">UX research, app design</p>
-        <span class="more">See it on Behance</span>
-      </div>
-    </a>
-
-    <a class="row flip" href="https://www.behance.net/kornalavasundh">
-      <img class="thing" src="project-2.svg" width="800" height="800" alt="Seven friends eating around a round table, seen from above">
-      <div class="paper">
-        <h3>Loop</h3>
-        <p>A cosy place to host or find small get-togethers, like a themed dinner, a movie night or a weekend brunch.</p>
-        <p class="kind">UX research, app design</p>
-        <span class="more">See it on Behance</span>
-      </div>
-    </a>
-
-    <a class="row" href="https://www.behance.net/kornalavasundh">
-      <img class="thing" src="project-3.svg" width="800" height="800" alt="Playing cards spread out, with a leaf, a drop, a sun and a fish">
-      <div class="paper">
-        <h3>Balance</h3>
-        <p>A physical card game about sustainability, turned into an app you learn from by playing.</p>
-        <p class="kind">Semester thesis, app design</p>
-        <span class="more">See it on Behance</span>
-      </div>
-    </a>
-
-    <a class="row flip" href="https://www.behance.net/kornalavasundh">
-      <img class="thing" src="project-4.svg" width="800" height="800" alt="A board game with a winding path, pawns and a die, seen from above">
-      <div class="paper">
-        <h3>Diversity board game</h3>
-        <p>A game about bias. Early playtests rewarded stereotyping, so we changed how the whole thing worked.</p>
-        <p class="kind">Game design, UX and playtest lead</p>
-        <span class="more">See it on Behance</span>
-      </div>
-    </a>
+    <div class="cards">
+      <a class="card" href="https://www.behance.net/gallery/255085425/Building-trust-with-repairs-and-warranty-claiming">
+        <div class="stamped">
+          <div class="words">
+          <h3>Repairs and device care</h3>
+          <p>A concept feature for Flipkart that makes device repairs and warranty claims easier to trust.</p>
+          <p class="kind">UX research, app design</p>
+          <span class="more">See it on Behance</span>
+          </div>
+          <div class="art" data-scene="blue"><img src="project-1.svg" width="800" height="800" alt="A phone lying on a very long paper bill, seen from above"></div>
+        </div>
+      </a>
+      <a class="card" href="https://www.behance.net/gallery/254996257/Balance-Gamified-Sustainability-Resource-App">
+        <div class="stamped">
+          <div class="words">
+          <h3>Balance</h3>
+          <p>An app that turns a sustainability card game into something you learn by playing.</p>
+          <p class="kind">Semester thesis, app design</p>
+          <span class="more">See it on Behance</span>
+          </div>
+          <div class="art" data-scene="field"><img src="project-3.svg" width="800" height="800" alt="Playing cards spread out, with a leaf, a drop, a sun and a fish"></div>
+        </div>
+      </a>
+      <a class="card" href="https://www.behance.net/gallery/254995767/Layers-a-Board-Game">
+        <div class="stamped">
+          <div class="words">
+          <h3>Diversity board game</h3>
+          <p>A board game about diversity, discrimination and seeing past labels.</p>
+          <p class="kind">Game design, UX and playtest lead</p>
+          <span class="more">See it on Behance</span>
+          </div>
+          <div class="art" data-scene="green"><img src="project-4.svg" width="800" height="800" alt="A board game with a winding path, pawns and a die, seen from above"></div>
+        </div>
+      </a>
+    </div>
   </section>
 
   <!-- CONTACT -->
   <section id="contact">
-    <div class="row">
-      <div class="thing">
-        <!-- Drawing: contact, 1000x900 -->
-        <img src="contact.svg" width="1000" height="900" alt="A letter half out of its envelope">
-        <!-- Drawing: stamp, 400x400, transparent -->
-        <img class="stamp" src="stamp.svg" width="400" height="400" alt="">
-      </div>
-      <div class="plot">
-        <h2>Come say hello</h2>
-        <p>If something here made you curious, I’d love to talk about it. You’ll find me, and the longer versions of these projects, on Behance.</p>
-        <a class="btn" href="https://www.behance.net/kornalavasundh">Find me on Behance</a>
-        <!-- Email button: add the address in both places, then remove these comment marks.
-        <a class="btn" href="mailto:YOUR-EMAIL">YOUR-EMAIL</a>
-        -->
+    <div class="plot">
+      <h2>see youuuuu</h2>
+      <p>lets connect?</p>
+      <div class="links">
+        <a class="btn" href="https://www.linkedin.com/in/vasundhara-kornala-999a1b23a">LinkedIn</a>
+        <a class="btn" href="https://www.behance.net/kornalavasundh">Behance</a>
+        <a class="btn" href="mailto:v.kornala@iitg.ac.in">v.kornala@iitg.ac.in</a>
       </div>
     </div>
   </section>
 </main>
 
 <footer>Vasundhara Kornala, IIT Guwahati</footer>
-<script src="script.js?v=2"></script>
+<script src="script.js?v=7"></script>
 </body>
 </html>

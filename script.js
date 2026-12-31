@@ -20,11 +20,62 @@ const SPEED = 165;     // how fast the herd walks, in px per second (phones: 115
   mark();
 }
 
-// ---------- The land: farms around Home, then open grassland ----------
-let trail = [];   // points along the sheep's path: {x, y, angle}
+// ---------- The land: one long valley, from the sky on Home down to Contact ----------
+let trail = [];   // points along the sheep's path (invisible): {x, y, angle}
+let farHills = []; // the hills behind, which scroll a little slower
 let herd = [];
-let stops = [];   // the "pages": Home, each project, Contact. {from, to} in px down the page
+let stops = [];   // the "pages": Home, Work, Contact. {from, to} in px down the page
 let spotFree = () => true, clearWay = () => true;
+
+// ---------- Texture: speckled grain and small grass strokes, like a print ----------
+// Two small tiles of dots are made once, then repeated. No image files needed.
+const texture = (() => {
+  const T = 560, scale = 1.4;
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const wave = (x, y) => {   // soft cloudy patches that join up at the edges
+    const u = x / T * Math.PI * 2, v = y / T * Math.PI * 2;
+    return 0.5 + 0.2 * Math.sin(u + 2 * Math.sin(v)) + 0.18 * Math.sin(2 * v + Math.sin(u) * 1.6) + 0.14 * Math.sin(3 * u - 2 * v);
+  };
+  const tile = (colour, count, patchy) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = T * scale;
+    const g = c.getContext('2d');
+    g.scale(scale, scale); g.fillStyle = colour;
+    for (let i = 0; i < count; i++) {
+      const x = rnd() * T, y = rnd() * T, r = 0.7 + rnd() * rnd() * 1.7;
+      if (patchy && rnd() > wave(x, y) ** 3 * 2.2) continue;
+      g.globalAlpha = 0.45 + rnd() * 0.55;
+      g.fillRect(x, y, r, r * (0.7 + rnd() * 0.7));
+    }
+    return c.toDataURL();
+  };
+  const strokes = (colour, n) => Array.from({ length: n }, () => {
+    const x = 10 + rnd() * 240, y = 14 + rnd() * 220, l = 5 + rnd() * 7;
+    return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}q${(rnd() * 3 - 1).toFixed(1)} ${(-l * 0.6).toFixed(1)} ${(rnd() * 5 - 1).toFixed(1)} ${(-l).toFixed(1)}" stroke="${colour}"/>`;
+  }).join('');
+  const dots = tile('#fbfbdc', 15000), dark = tile('#123c33', 15000), patches = tile('#fbfbdc', 42000, true);
+  document.documentElement.style.setProperty('--grain', `url(${dark})`);
+  const image = (id, src, move) => `<pattern id="${id}" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="${move}"><image href="${src}" width="${T}" height="${T}"/></pattern>`;
+  return '<defs>' + image('light-1', dots, 'translate(0 0)') + image('light-2', dots, 'translate(190 77) rotate(90)') + image('light-3', dots, 'translate(71 310) rotate(180)')
+    + image('dark-1', dark, 'translate(33 120)') + image('dark-2', dark, 'translate(240 15) rotate(90)')
+    + image('patches', patches, 'rotate(-8)') + image('wash', patches, 'translate(120 60) scale(.9 1.15)')
+    + `<pattern id="blades-dark" width="260" height="244" patternUnits="userSpaceOnUse"><g fill="none" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".34">${strokes('#1d4a33', 62)}</g></pattern>`
+    + `<pattern id="blades-light" width="260" height="244" patternUnits="userSpaceOnUse" patternTransform="translate(90 40)"><g fill="none" stroke-width="1.7" stroke-linecap="round" stroke-opacity=".42">${strokes('#d9e58c', 54)}</g></pattern></defs>`;
+})();
+
+// One textured hill: lighter grain along its top edge, patches of grain further in,
+// and darker grain where the next hill (behind) meets it.
+let hillCount = 0;
+function paintHill({ line, colour, left, to, next, blades, grain = 1, size = 1 }) {
+  const id = 'hill-' + hillCount++, shape = `${line}V${to}H${left}Z`;
+  const edge = (paint, w, o) => `stroke="url(#${paint})" stroke-width="${w * size}" stroke-opacity="${o * grain}"`;
+  return `<clipPath id="${id}"><path d="${shape}"/></clipPath><path d="${shape}" fill="var(${colour})"/>
+    <g clip-path="url(#${id})" fill="none"><path d="${shape}" fill="url(#patches)" fill-opacity="${0.5 * grain}"/>
+    ${blades ? `<path d="${shape}" fill="url(#blades-${blades})"/>` : ''}
+    <path d="${line}" ${edge('light-1', 46, 0.6)}/><path d="${line}" ${edge('light-2', 120, 0.5)}/><path d="${line}" ${edge('light-3', 230, 0.36)}/>
+    ${next ? `<path d="${next}" ${edge('dark-1', 60, 0.55)}/><path d="${next}" ${edge('dark-2', 150, 0.38)}/>` : ''}</g>`;
+}
 
 function drawLand() {
   const W = main.clientWidth, H = main.offsetHeight;
@@ -35,178 +86,164 @@ function drawLand() {
     for (let e = el; e && e !== main; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
     return { x, y, w: el.offsetWidth, h: el.offsetHeight };
   };
-  // Same "random" numbers every time, so the land doesn't reshuffle.
-  let seed = 11;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const pick = a => a[Math.floor(rnd() * a.length)];
-
-  // How much farmland is left at this height: 1 around Home, fading to 0 in the open grassland
-  const hero = box(document.querySelector('.hero'));
-  const fadeFrom = hero.h * 0.72, fadeOver = phone ? 760 : 1050;
-  const farm = y => Math.min(1, Math.max(0, 1 - (y - fadeFrom) / fadeOver));
-
-  // Fields: a wobbly grid that leans with the land
-  const cw = Math.max(150, W / 6), ch = cw * 0.82;
-  const cols = Math.ceil(W / cw) + 3, rows = Math.ceil((fadeFrom + fadeOver) / ch) + 5;
-  const pt = [];
-  for (let j = 0; j <= rows; j++) {
-    pt.push([]);
-    for (let i = 0; i <= cols; i++) {
-      const x = (i - 1.3) * cw + Math.sin(j * 0.7) * cw * 0.3 + (rnd() - 0.5) * cw * 0.34;
-      pt[j].push([x, (j - 2.5) * ch + x * 0.13 + (rnd() - 0.5) * ch * 0.34]);
-    }
-  }
-  const kinds = ['--grass-1', '--grass-1', '--grass-2', '--grass-2', '--grass-3', '--grass-3', '--grass-4', '--flowers', '--paddy'];
-  let fields = '', last = '';
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    let k = pick(kinds);
-    const left = farm((pt[j][i][1] + pt[j + 1][i + 1][1]) / 2);
-    const see = left === 1 ? 1 : Math.max(0, Math.min(1, left * 1.25 - rnd() * 0.35));
-    if (k === last) k = pick(kinds);
-    last = k;
-    const d = 'M' + [pt[j][i], pt[j][i + 1], pt[j + 1][i + 1], pt[j + 1][i]].map(p => p.map(Math.round).join(' ')).join('L') + 'Z';
-    if (see < 0.04) continue;
-    fields += `<g opacity="${see.toFixed(2)}"><path d="${d}" fill="var(${k})" stroke="var(--bund)" stroke-width="6" stroke-linejoin="round"/>`;
-    const tex = k === '--flowers' ? 'dots' : k === '--paddy' ? 'water' : k === '--grass-4' ? 'tea' : rnd() < 0.55 ? pick(['rows', 'rows2', 'tufts']) : '';
-    if (tex) fields += `<path d="${d}" fill="url(#${tex})"/>`;
-    fields += '</g>';
-  }
-
-  // The sheep's path: past Home, then between the drawing and the writing in every row
-  const way = phone
-    ? [[W * 0.2, -60], [W * 0.36, hero.h * 0.17], [W * 0.07, hero.h * 0.42], [W * 0.3, hero.h * 0.9]]
-    : [[W * 0.2, -60], [W * 0.09, hero.h * 0.3], [W * 0.1, hero.h * 0.66], [W * 0.3, hero.h * 0.98]];
-  document.querySelectorAll('.row').forEach((r, i) => {
-    const t = box(r.querySelector('.thing')), p = box(r.querySelector('.paper, .plot'));
-    const flip = r.classList.contains('flip');
-    if (phone) {
-      way.push([W * (flip ? 0.12 : 0.88), t.y + t.h * 0.45]);
-      way.push([W * 0.5, p.y + p.h * 0.45]);
-    } else {
-      const mid = t.x < p.x ? (t.x + t.w + p.x) / 2 : (p.x + p.w + t.x) / 2;
-      const y = Math.min(t.y, p.y), h = Math.max(t.y + t.h, p.y + p.h) - y;
-      way.push([mid + (flip ? -14 : 14), y + h * 0.3], [mid + (flip ? 14 : -14), y + h * 0.7]);
-      way.push([W * (flip ? 0.66 : 0.34), y + h + 62]);
-    }
-  });
-  way.pop();
-  way.push([W * 0.42, H + 80]);
+  // A smooth line through a few points
   const curve = pts => pts.slice(0, -1).reduce((d, p, i) => {
     const a = pts[i - 1] || p, c = pts[i + 1], e = pts[i + 2] || c;
     return d + `C${p[0] + (c[0] - a[0]) / 6} ${p[1] + (c[1] - a[1]) / 6} ${c[0] - (e[0] - p[0]) / 6} ${c[1] - (e[1] - p[1]) / 6} ${c}`;
   }, `M${pts[0]}`);
-  const d = curve(way);
-  const tw = phone ? 34 : Math.min(60, W * 0.05);   // width of the path
-  const line = (route, c, w, extra = '') => `<path d="${route}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
 
-  // The river only keeps Home company, then slips off the right edge
-  const rw = phone ? 38 : Math.min(84, W * 0.062);
-  const water = curve(phone
-    ? [[W * 0.7, -60], [W * 0.74, hero.h * 0.1], [W * 0.93, hero.h * 0.2], [W + 90, hero.h * 0.3]]
-    : [[W * 0.82, -60], [W * 0.87, hero.h * 0.28], [W * 0.9, hero.h * 0.6], [W + 110, hero.h * 0.95]]);
+  const heroEl = document.querySelector('.hero');
+  const hero = box(heroEl), hello = box(document.querySelector('.hello'));
+  const title = box(document.querySelector('.title'));
+  const cards = box(document.querySelector('.cards')), contact = box(document.querySelector('#contact .plot'));
 
-  // Soft patches so the open grass isn't flat
-  let patches = '';
-  for (let y = hero.h * 0.8; y < H; y += 210)
-    patches += `<ellipse cx="${rnd() * W}" cy="${y + rnd() * 160}" rx="${W * (0.25 + rnd() * 0.3)}" ry="${90 + rnd() * 120}" fill="url(#${rnd() < 0.5 ? 'sunny' : 'shady'})"/>`;
+  // Home. The sky always reaches well below the button, then the hills start.
+  const fold = hero.h - parseFloat(getComputedStyle(heroEl).getPropertyValue('--below'));   // bottom of the first screen
+  const skyline = Math.max(fold * 0.5, hello.y + hello.h + (phone ? 56 : 64));
+  const front = Math.max(fold * 0.79, skyline + (phone ? 150 : 125));                       // where the nearest hill starts
+  const deep = front - skyline;
+  // level: how far down between skyline and front. bend: [across the page, how much higher] points.
+  const tall = Math.min(deep, W * 0.3);
+  const ridge = (level, bend) => curve(bend.map(([x, up]) => [x * W, skyline + deep * level - up * tall]));
+  const hills = [
+    { colour: '--mountain', slow: 0.16, blades: 'light', line: ridge(0.5, [[-0.1, 0.02], [0.12, 0.12], [0.36, 0.5], [0.58, 0.2], [0.8, 0.3], [1.1, 0.02]]) },
+    { colour: '--ridge', slow: 0.12, line: ridge(0.6, [[-0.1, 0.34], [0.1, 0.32], [0.34, 0.04], [0.6, 0.02], [0.86, 0.34], [1.1, 0.3]]) },
+    { colour: '--green-4', slow: 0.085, blades: 'light', line: ridge(0.74, [[-0.1, 0.08], [0.22, 0.2], [0.5, 0.06], [0.76, 0.02], [1.1, 0.24]]) },
+    { colour: '--yellow', slow: 0.05, blades: 'dark', line: ridge(0.88, [[-0.1, -0.1], [0.2, -0.06], [0.52, 0.2], [0.8, 0.1], [1.1, -0.06]]) },
+    { colour: '--green-2', slow: 0.025, blades: 'light', line: ridge(0.96, [[-0.1, 0.24], [0.14, 0.18], [0.42, -0.08], [0.7, -0.12], [1.1, 0.16]]) }
+  ];
+  const nearLine = curve([[-0.1, 0.02], [0.18, 0.1], [0.5, -0.02], [0.78, -0.1], [1.1, 0.02]].map(([x, up]) => [x * W, front - up * tall]));
 
-  land.innerHTML = `<svg width="${W}" height="${H}"><defs>
-    <radialGradient id="sunny"><stop stop-color="#c3d07f" stop-opacity=".75"/><stop offset="1" stop-color="#c3d07f" stop-opacity="0"/></radialGradient>
-    <radialGradient id="shady"><stop stop-color="#8fa85a" stop-opacity=".6"/><stop offset="1" stop-color="#8fa85a" stop-opacity="0"/></radialGradient>
-    <linearGradient id="track" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${fadeFrom}" y2="${fadeFrom + fadeOver}"><stop stop-color="var(--sand)"/><stop offset="1" stop-color="var(--trodden)" stop-opacity=".55"/></linearGradient>
-    <pattern id="brush" width="420" height="260" patternUnits="userSpaceOnUse" patternTransform="rotate(-3)"><g fill="none" stroke-linecap="round" stroke-width="5"><path d="M20 30q70-8 150 2M250 58q60 8 130 0M70 104q90 10 170-2M300 132q40-6 90 0M10 168q60-6 120 4M190 196q80 8 160-4M60 236q70 8 130 0" stroke="#8ea557" stroke-opacity=".3"/><path d="M230 20q60 6 140-2M40 68q50-8 140 0M290 96q50 6 100-2M20 134q80 8 150 0M220 160q60-8 150 2M30 204q50 6 110-2M260 232q60-6 120 2" stroke="#d3dd96" stroke-opacity=".3"/></g></pattern>
-    <pattern id="rows" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(12)"><path d="M0 4H16" stroke="#3f7d3f" stroke-opacity=".2" stroke-width="4"/></pattern>
-    <pattern id="rows2" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(98)"><path d="M0 6H20" stroke="#f3f0a8" stroke-opacity=".28" stroke-width="5"/></pattern>
-    <pattern id="tea" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><path d="M2 8H20" stroke="#2f6d47" stroke-opacity=".5" stroke-width="10" stroke-linecap="round"/></pattern>
-    <pattern id="dots" width="26" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><g fill="#fbe98a"><circle cx="5" cy="6" r="3.4"/><circle cx="18" cy="16" r="4"/></g><g fill="#a8a032" fill-opacity=".5"><circle cx="16" cy="4" r="2.4"/><circle cx="6" cy="18" r="2.8"/></g></pattern>
-    <pattern id="water" width="34" height="30" patternUnits="userSpaceOnUse" patternTransform="rotate(8)"><path d="M4 8h12M20 22h10" stroke="#eaf6df" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/><path d="M24 10v-5M8 24v-5" stroke="#3f8453" stroke-width="3" stroke-linecap="round"/></pattern>
-    <pattern id="tufts" width="44" height="40" patternUnits="userSpaceOnUse"><path d="M8 12l3-7 3 7M28 32l3-7 3 7" fill="none" stroke="#3f7d3f" stroke-opacity=".4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></pattern>
-  </defs>${patches}<rect width="${W}" height="${H}" fill="url(#brush)"/>${fields}
-  ${line(water, 'var(--sand)', rw + 20)}${line(water, 'var(--river)', rw, 'id="stream"')}
-  ${line(water, 'var(--river-light)', 4, `stroke-dasharray="30 74 12 60" transform="translate(${-rw * 0.2} 0)"`)}
-  ${line(water, 'var(--river-light)', 3, `stroke-dasharray="16 90 26 50" stroke-dashoffset="40" transform="translate(${rw * 0.22} 6)"`)}
-  ${line(d, 'url(#track)', tw, 'id="trail"')}</svg>`;
+  // Further down, a new wide band of green takes over every so often.
+  // y: height at the middle of the page. bow: how much the line swings.
+  const gapY = (cards.y + cards.h + contact.y) / 2;   // the open grass between Work and Contact
+  const swing = Math.min(90, W * 0.075);
+  const band = (y, l, m, r) => curve([[-W * 0.1, y - l * swing], [W * 0.22, y - (l * 0.5 + m * 0.5) * swing], [W * 0.5, y], [W * 0.78, y - (r * 0.5 - m * 0.5) * swing], [W * 1.1, y - r * swing]]);
+  const bands = [
+    { colour: '--green-2', line: band(title.y - (phone ? 30 : 40), -0.6, 0.5, 0.7), blades: 'light', grain: 0.6 },
+    { colour: '--green-1', line: band(title.y + title.h + (phone ? 26 : 34), 0.5, -0.3, -0.7), blades: 'dark' },
+    { colour: '--green-4', line: band(cards.y + cards.h * 0.55, -1, -0.6, 1.2), blades: 'light' },
+    { colour: '--green-2', line: band(gapY - swing * 0.45, 1, 0.5, -0.7), grain: 0.7 },
+    { colour: '--green-1', line: band(gapY + swing * 0.5, 0, 0.6, 0.5), blades: 'dark' }
+  ];
 
-  // Remember points along the path, so the sheep can find their way
+  const left = -W * 0.1;
+  const svg = (inner, h, cls = '') => `<svg class="${cls}" width="${W}" height="${h}">${inner}</svg>`;
+  const order = [...hills, { line: nearLine }];
+  const ground = [{ colour: '--green-3', line: nearLine, blades: 'light' }, ...bands];
+  hillCount = 0;
+  land.innerHTML = `<div class="sky" style="height:${hero.h}px">${svg(`<rect width="${W}" height="${hero.h}" fill="url(#wash)" fill-opacity=".42"/>`, hero.h)}${skyClouds(W, hello, skyline, phone)}</div>`
+    + hills.map((h, i) => svg(paintHill({ ...h, left, to: hero.h, next: order[i + 1].line, size: phone ? 0.6 : 0.8 }), hero.h, 'far')).join('')
+    + svg(texture + ground.map((g, i) => paintHill({ ...g, left, to: H, next: ground[i + 1] && ground[i + 1].line, size: phone ? 0.7 : 1 })).join('')
+      + `<path id="near" d="${nearLine}" fill="none"/><path id="trail" fill="none"/>`, H);
+  farHills = [...land.querySelectorAll('.far')].map((el, i) => ({ el, slow: hills[i].slow }));
+  drift();
+  paintStamps(curve);
+
+  // How high the nearest hill reaches at any point across the page. Sheep stay below this.
   const sample = (path, step) => {
     const len = path.getTotalLength(), n = Math.round(len / step);
     return Array.from({ length: n + 1 }, (_, i) => { const p = path.getPointAtLength(len * i / n); return { x: p.x, y: p.y }; });
   };
-  trail = sample(land.querySelector('#trail'), STEP);
+  const near = sample(land.querySelector('#near'), 10);
+  const hillTop = x => (near.find(p => p.x >= x) || near[near.length - 1]).y;
+
+  // The sheep's path. Nobody sees it. It comes in along the nearest hill, goes around the Work
+  // heading, slips past (or under) the stamps, then goes around the box in Contact.
+  const down = phone ? 66 : 100;
+  const side = cards.x > 96 ? cards.x / 2 : cards.x + cards.w / 3;
+  const way = [[-70, hillTop(0) + down], [W * 0.16, hillTop(W * 0.16) + down],
+    ...(phone ? [[W * 0.56, hero.h + 6], [W * 0.84, title.y + title.h / 2]] : [[W * 0.31, hero.h - 10], [W * 0.34, title.y + title.h / 2]]),
+    [side, cards.y + cards.h * 0.25], [side, cards.y + cards.h * 0.75], [W * 0.4, gapY]];
+  // Around the box in Contact if there's room beside it, otherwise underneath
+  const beside = contact.x > 120 ? contact.x * 0.55 : W * 0.5;
+  way.push([beside, contact.y + contact.h * 0.2], [beside, contact.y + contact.h * 0.8]);
+  way.push([W * 0.42, H + 80]);
+  const route = land.querySelector('#trail');
+  route.setAttribute('d', curve(way));
+  trail = sample(route, STEP);
   trail.forEach((p, i) => {
     const a = trail[Math.max(0, i - 5)], b = trail[Math.min(trail.length - 1, i + 5)];
     p.angle = Math.atan2(b.y - a.y, b.x - a.x);
   });
-  const wet = sample(land.querySelector('#stream'), 14);
+  const busy = [...document.querySelectorAll('.cards, .plot, .title, .hello')].map(box);
 
-  // Scatter things wherever there's room: farm life near Home, only flowers and grass further on
-  const busy = [...document.querySelectorAll('.thing, .paper, .plot')].map(box);
-  const taken = [];
-  const free = (x, y, r) =>
-    !busy.some(b => x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r) &&
-    !wet.some(p => Math.hypot(p.x - x, p.y - y) < r + rw / 2 + 6) &&
-    !trail.some(p => Math.hypot(p.x - x, p.y - y) < r + tw / 2 + 4) &&
-    !taken.some(t => Math.hypot(t.x - x, t.y - y) < (r + t.r) * 0.86);
-  const put = (name, x, y, w, turn, cls = '') => {
-    const im = new Image();
-    im.src = `${name}.svg`; im.alt = ''; im.className = cls;
-    im.style.cssText = `width:${w}px;left:${x - w / 2}px;top:${y - w / 2}px;rotate:${turn}deg`;
-    land.append(im);
-  };
-  const size = phone ? 0.72 : 1;
-  const long = H / 4500;   // longer pages get more flowers
-  const plan = [['house', 4, 150], ['umbrella', 3, 60], ['cow-1', 3, 74], ['cow-2', 2, 74], ['banana', 6, 104], ['tree-1', 8, 150], ['tree-3', 6, 130], ['tree-2', 11, 100], ['tree-1', 6, 76],
-    ['flowers-1', 8 * long, 210], ['flowers-2', 7 * long, 170], ['tuft', 34 * long, 46]];
-  for (const [name, count, base] of plan) {
-    const animal = name.startsWith('cow');
-    for (let i = 0, tries = 0; i < count && tries < 400; tries++) {
-      const w = base * size * (0.85 + rnd() * 0.35), x = rnd() * W, y = rnd() * H, meadow = /flowers|tuft/.test(name);
-      // Farm things thin out as the farmland does, and meadow things take over
-      if (meadow ? rnd() < farm(y) + 0.1 : rnd() > farm(y) ** 1.6) continue;
-      if (!free(x, y, w * 0.42)) continue;
-      taken.push({ x, y, r: w * 0.42, solid: !meadow });
-      put(name, x, y, w, animal ? rnd() * 360 : name === 'house' ? rnd() * 24 - 12 : rnd() * 12 - 6);
-      i++;
-    }
-  }
-
-  // The "pages" the herd visits. Each one runs to halfway across the gap before the next.
-  const parts = [hero, ...[...document.querySelectorAll('.row')].map(box)];
-  const work = box(document.querySelector('#work h2'));
-  stops = parts.map((p, i) => ({
-    from: i === 0 ? 0 : i === 1 ? work.y - 60 : (parts[i - 1].y + parts[i - 1].h + p.y) / 2,
-    to: i === 0 ? work.y - 60 : i === parts.length - 1 ? H : (p.y + p.h + parts[i + 1].y) / 2
-  }));
+  // The "pages" the herd visits: Home, Work, Contact.
+  // On Home they pick a spot on the nearest hill, high enough to see without scrolling.
+  stops = [{ from: 0, to: title.y - 60 }, { from: title.y - 60, to: gapY }, { from: gapY, to: H }];
+  stops.forEach((s, i) => { s.high = i ? s.from + (i === 1 ? 30 : 0) : front - 20; s.low = i ? s.to - (i === 1 ? 10 : 45) : Math.max(fold - 55, front + 80); });
 
   // Is this a good place for a sheep to stand? And can it get there without going under a box?
-  const things = taken.filter(t => t.solid);
-  spotFree = (x, y, r) => x > r && x < W - r && y > 70 && y < H - r &&
-    !busy.some(b => x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r) &&
-    !wet.some(p => Math.hypot(p.x - x, p.y - y) < r + rw / 2 + 12) &&
-    !things.some(t => Math.hypot(t.x - x, t.y - y) < r + t.r);
+  spotFree = (x, y, r) => x > r && x < W - r && y < H - r && y > hillTop(x) + r + 6 &&
+    !busy.some(b => x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r);
   clearWay = (a, b) => {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 18);
     for (let i = 0; i <= n; i++) {
       const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n;
       if (busy.some(q => x > q.x - 14 && x < q.x + q.w + 14 && y > q.y - 14 && y < q.y + q.h + 14)) return false;
-      if (things.some(t => Math.hypot(t.x - x, t.y - y) < t.r + 8)) return false;
+      if (y < hillTop(x) + 20) return false;
     }
     return true;
   };
   makeHerd(phone ? 0.58 : W < 1000 ? 0.7 : 1);
 
-  // Cloud shadows, one every screen or so
+  // Cloud shadows on the grass, one every screen or so. None on the sky or the far hills.
   const shade = document.querySelector('.shade');
   shade.innerHTML = '';
-  for (let y = 60, i = 0; y < H; y += phone ? 620 : 760, i++) {
+  for (let y = Math.max(...near.map(p => p.y)) + 40, i = 1; y < H; y += phone ? 620 : 760, i++) {
     const c = new Image();
     c.src = 'cloud-shadow.svg'; c.alt = '';
     c.style.cssText = `width:${(phone ? 380 : 720) * (i % 2 ? 0.8 : 1)}px;top:${y}px;animation-delay:-${(i * 31 + 34) % 80}s;animation-duration:${(phone ? 60 : 80) + (i * 17) % 40}s;animation-direction:${i % 3 === 1 ? 'reverse' : 'normal'}`;
     shade.append(c);
   }
 
-  drawLoops(W, H, box);
+  drawLoops(W, H, { hello, skyline, title, gapY });
 }
+
+// The little landscape behind each project drawing. [colour, points across: height]
+const SCENES = {
+  blue: ['--sky', ['--mountain', 'light', 0.5, 0.3, 0.42, 0.24], ['--ridge', '', 0.62, 0.7, 0.52, 0.6]],
+  field: ['--sky', ['--green-4', 'light', 0.2, 0.34, 0.26, 0.42], ['--yellow', 'dark', 0.62, 0.46, 0.5, 0.4]],
+  green: ['--mountain', ['--yellow', 'dark', 0.44, 0.4, 0.28, 0.32], ['--green-1', 'light', 0.5, 0.62, 0.66, 0.5]]
+};
+function paintStamps(curve) {
+  document.querySelectorAll('.art').forEach(el => {
+    const w = el.clientWidth, h = el.clientHeight, [back, ...layers] = SCENES[el.dataset.scene];
+    const lines = layers.map(l => curve(l.slice(2).map((y, i) => [w * (-0.1 + i * 0.4), h * y])));
+    const old = el.querySelector('svg');
+    if (old) old.remove();
+    el.insertAdjacentHTML('afterbegin', `<svg width="${w}" height="${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="var(${back})"/><rect width="${w}" height="${h}" fill="url(#wash)" fill-opacity=".42"/>`
+      + layers.map(([colour, blades], i) => paintHill({ line: lines[i], colour, blades, left: -w * 0.1, to: h + 10, next: lines[i + 1], size: 0.6 })).join('') + '</svg>');
+  });
+}
+
+// Solid clouds for the sky on Home: small ones above the writing, big ones low down behind the mountain
+function skyClouds(W, hello, skyline, phone) {
+  const shapes = [
+    'M14 100C-10 98-6 60 24 60C26 28 70 18 88 42C104 4 168 4 178 46C204 34 232 52 226 76C246 80 246 100 226 100Z',
+    'M12 80C-8 78-4 50 20 50C30 20 78 14 96 38C120 22 152 34 154 56C180 50 192 80 168 80Z'
+  ];
+  const k = phone ? 0.6 : 1;
+  // [shape, width, how high its flat base sits, seconds to cross, head start, where it rests with reduced motion]
+  return [
+    [0, 330 * k, skyline + 46 * k, 190, 0.40, 4],
+    [0, 260 * k, skyline + 20 * k, 230, 0.78, 74],
+    [1, 150 * k, 60 + (hello.y - 60) * 0.8, 160, 0.30, 10],
+    [1, 120 * k, 60 + (hello.y - 60) * 0.62, 205, 0.69, 68]
+  ].map(([n, w, base, time, start, rest]) => {
+    const [vw, vh] = n ? [180, 80] : [244, 100], h = w * vh / vw;
+    return `<svg class="cloud" viewBox="0 0 ${vw} ${vh}" width="${w}" height="${h}" style="top:${base - h}px;animation-duration:${time}s;animation-delay:-${time * start}s;--rest:${rest}vw"><path d="${shapes[n]}" fill="var(--cloud)"/></svg>`;
+  }).join('');
+}
+
+// The far hills move a touch slower than the page, so the valley has some depth
+let drifting = false;
+function drift() {
+  drifting = false;
+  if (calm || scrollY > innerHeight * 1.6) return;
+  for (const h of farHills) h.el.style.transform = `translate3d(0,${scrollY * h.slow}px,0)`;
+}
+addEventListener('scroll', () => { if (!drifting) { drifting = true; requestAnimationFrame(drift); } }, { passive: true });
 
 // ---------- The herd ----------
 // Five sheep, each with a mind of its own. When you reach a new part of the page they come in
@@ -234,7 +271,7 @@ function makeHerd(k) {
     el.style.width = f.w * k + 'px';
     el.innerHTML = ['', '-walk', '-lie'].map(p => `<img src="${f.kind}${p}.svg" alt="">`).join('');
     land.append(el);
-    return { el, w: f.w * k, back: f.back * k / STEP, side: f.side * k, x: 0, y: -200, at: -40, turn: Math.PI / 2,
+    return { el, w: f.w * k, back: f.back * k / STEP, side: f.side * k, x: trail[0].x - f.back * k, y: trail[0].y + f.side * k * 0.6, at: 0, turn: 0,
       doing: 'rest', pose: '', wait: 0, halt: 0, nextHalt: some(1, 4), sway: some(0, 6), pace: some(0.92, 1.08) };
   });
   stopNow = -1;
@@ -255,12 +292,12 @@ function chooseStop() {
   if (i === stopNow) return;
   stopNow = i;
   // Everyone picks a patch of grass, and where to leave the path to get to it
-  const chosen = [], { from, to } = stops[i];
+  const chosen = [], { high, low } = stops[i];
   const lyingDown = new Set([Math.floor(some(0, 5)), Math.floor(some(0, 5))]);
   herd.forEach((s, n) => {
     let spot = null;
     for (let t = 0; t < 260 && !spot; t++) {
-      const p = { x: some(0, main.clientWidth), y: some(from + 55, to - 45) };
+      const p = { x: some(0, main.clientWidth), y: some(high, low) };
       const apart = s.w * (t < 160 ? 1.9 : 1.1);
       if (!spotFree(p.x, p.y, s.w * 0.5) || chosen.some(c => Math.hypot(c.x - p.x, c.y - p.y) < apart)) continue;
       // Nearest point on the path it can walk straight from
@@ -272,7 +309,7 @@ function chooseStop() {
       if (best >= 0 && clearWay(trail[best], p)) spot = { ...p, leave: best };
     }
     if (!spot) {   // nowhere free: stop on the path
-      const j = trailIndex((from + to) / 2) + (n - 2) * s.w / STEP;
+      const j = Math.max(24, trailIndex((high + low) / 2)) + (n - 2) * s.w / STEP;
       spot = { x: trailAt(j).x + s.side, y: trailAt(j).y, leave: Math.max(0, Math.min(trail.length - 1, Math.round(j))) };
     }
     chosen.push(spot);
@@ -326,7 +363,7 @@ function tick(now) {
       s.at = Math.max(0, Math.min(trail.length - 1, (target - edge) * s.dir > 0 ? edge : target));
       const p = trailAt(s.at);
       s.x = p.x - Math.sin(p.angle) * s.side; s.y = p.y + Math.cos(p.angle) * s.side;
-      if (edge < 0 && s.dir > 0) s.y += edge * STEP;
+      if (edge < 0 && s.dir > 0) s.x += edge * STEP;   // still off the left edge
       s.turn = p.angle + (s.dir < 0 ? Math.PI : 0);
       s.doing = 'herd'; s.wait = 0;
     }
@@ -372,7 +409,6 @@ function tick(now) {
       // Aim a little ahead on the path, drifting from side to side
       const p = trailAt(s.at + s.dir * 9), drift = s.side + Math.sin(s.sway) * 16 * small;
       goal = { x: p.x - Math.sin(p.angle) * drift, y: p.y + Math.cos(p.angle) * drift };
-      if (s.y < 0) goal = { x: goal.x, y: Math.max(goal.y, s.y + 60) };
     }
 
     const dx = goal.x - s.x, dy = goal.y - s.y, d = Math.hypot(dx, dy);
@@ -410,7 +446,7 @@ const awake = new IntersectionObserver(list => {
   for (const e of list) e.target.classList.toggle('rest', !e.isIntersecting);
 }, { rootMargin: '150px' });
 
-function drawLoops(W, H, box) {
+function drawLoops(W, H, { hello, skyline, title, gapY }) {
   const air = document.querySelector('.air');
   air.querySelectorAll('.loop').forEach(l => awake.unobserve(l));
   air.innerHTML = '';
@@ -418,7 +454,8 @@ function drawLoops(W, H, box) {
 
   // top: where it sits on the page. path: route. crew: [how far behind in seconds, sideways offset, width].
   // drop: how far below the bird its shadow falls (leave out for a shadow on its own).
-  const loop = ({ top, path, time, file, crew, drop }) => {
+  // sky: true for birds up in the sky, with no shadow.
+  const loop = ({ top, path, time, file, crew, drop, sky }) => {
     const el = document.createElement('div');
     el.className = 'loop rest';
     el.style.cssText = `top:${top}px;height:${phone ? 420 : 560}px`;
@@ -431,7 +468,7 @@ function drawLoops(W, H, box) {
       el.append(im);
     };
     if (drop) crew.forEach(c => add(file + '-shadow', c, drop * k * 0.5, drop * k, 's'));
-    crew.forEach(c => drop ? add(file, c, 0, 0, '') : add(file + '-shadow', c, 0, 0, 's'));
+    crew.forEach(c => drop || sky ? add(file, c, 0, 0, '') : add(file + '-shadow', c, 0, 0, 's'));
     air.append(el);
     awake.observe(el);
   };
@@ -439,28 +476,20 @@ function drawLoops(W, H, box) {
   const oval = (x, y, a, b) => `M${x - a} ${y}a${a} ${b} 0 1 1 ${2 * a} 0a${a} ${b} 0 1 1 ${-2 * a} 0`;
   const out = 260;   // far enough outside the page to be out of sight
 
-  const rows = [...document.querySelectorAll('.row')].map(r => box(r));
-  const work = box(document.querySelector('#work h2'));
-  const gap = i => rows[i].y + rows[i].h - (phone ? 200 : 240);   // the open land just below row i
-
-  // Home: a flock of egrets sweeps across
-  loop({ top: 0, time: 32, file: 'egret', drop: 88, crew: [[0, 0, 84], [0.9, -56, 70], [1, 58, 74], [2, 4, 58]],
-    path: `M${-out} 330C${W * 0.25} 90 ${W * 0.6} 260 ${W + out} 70` });
+  // Home: a flock of egrets crosses the sky, dipping under the writing
+  const dip = Math.max(hello.y + hello.h + 34 * k, skyline - 10);
+  loop({ top: 0, time: 32, file: 'egret', sky: true, crew: [[0, 0, 74], [0.9, -26, 60], [1.1, 28, 64], [2.1, 2, 50]],
+    path: phone   // the writing fills the width on phones, so they stay under it all the way
+      ? `M${-out} ${dip + 14}C${W * 0.2} ${dip - 4} ${W * 0.6} ${dip + 26} ${W + out} ${dip + 4}`
+      : `M${-out} ${hello.y + 40}C${W * 0.02} ${hello.y + 60} ${W * 0.06} ${dip} ${W * 0.26} ${dip}S${W * 0.6} ${dip + 26} ${W * 0.76} ${dip - 6}S${W * 0.96} ${hello.y + 60} ${W + out} ${hello.y - 10}` });
   // Beside the Work title: one big bird circling, only its shadow
-  loop({ top: work.y - 90, time: 20, file: 'kite', crew: [[0, 0, 130]],
+  loop({ top: title.y - 90, time: 20, file: 'kite', crew: [[0, 0, 130]],
     path: oval(W * (phone ? 0.62 : 0.52), 190, W * (phone ? 0.26 : 0.17), phone ? 80 : 120) });
-  // Below Demi: a small plane's shadow
-  loop({ top: gap(0), time: 26, file: 'plane', crew: [[0, 0, 190]],
-    path: `M${W + out} 90C${W * 0.7} 200 ${W * 0.3} 300 ${-out} 380` });
-  // Below Loop: two egrets chasing each other in a figure of eight
-  loop({ top: gap(1), time: 24, file: 'egret', drop: 64, crew: [[0, 0, 66], [1.3, 10, 58]],
-    path: (([x, y, a, b]) => `M${x} ${y}C${x + a} ${y - b} ${x + a} ${y + b} ${x} ${y}C${x - a} ${y - b} ${x - a} ${y + b} ${x} ${y}`)([W * 0.5, 230, W * (phone ? 0.5 : 0.36), phone ? 170 : 230]) });
-  // Below Balance: a scatter of small shadows heading the other way
-  loop({ top: gap(2), time: 30, file: 'egret', crew: [[0, 0, 60], [0.7, -46, 48], [0.9, 40, 52], [1.7, -84, 44], [1.8, 6, 50], [2.6, 74, 42], [2.9, -36, 40]],
-    path: `M${W + out} 330C${W * 0.7} 160 ${W * 0.35} 320 ${-out} 150` });
-  // Below the board game: two big birds circling
-  loop({ top: gap(3), time: 27, file: 'kite', crew: [[0, 0, 104], [13.5, 0, 88]],
-    path: oval(W * 0.5, 250, W * (phone ? 0.34 : 0.28), phone ? 100 : 140) });
+  // Between Work and Contact: a small plane's shadow, and two egrets chasing each other in a figure of eight
+  loop({ top: gapY - 230, time: 26, file: 'plane', crew: [[0, 0, 190]],
+    path: `M${W + out} 120C${W * 0.7} 190 ${W * 0.3} 260 ${-out} 330` });
+  loop({ top: gapY - 230, time: 24, file: 'egret', drop: 64, crew: [[0, 0, 66], [1.3, 10, 58]],
+    path: (([x, y, a, b]) => `M${x} ${y}C${x + a} ${y - b} ${x + a} ${y + b} ${x} ${y}C${x - a} ${y - b} ${x - a} ${y + b} ${x} ${y}`)([W * 0.5, 215, W * (phone ? 0.5 : 0.4), phone ? 120 : 150]) });
   // Contact: a last pair of egrets, flying home
   loop({ top: H - (phone ? 420 : 560), time: 34, file: 'egret', drop: 80, crew: [[0, 0, 76], [1.2, 48, 64]],
     path: `M${W + out} 470C${W * 0.6} 400 ${W * 0.45} 120 ${-out} 60` });
@@ -475,7 +504,7 @@ if (!calm) {
       seen.unobserve(e.target);
     }
   }, { rootMargin: '0px 0px -18% 0px' });
-  document.querySelectorAll('.thing, .paper, h2.plot, .row .plot').forEach(el => { el.classList.add('wait'); seen.observe(el); });
+  document.querySelectorAll('.cards, .title, .plot').forEach(el => { el.classList.add('wait'); seen.observe(el); });
 }
 
 // Draw now, and again if the page changes size
